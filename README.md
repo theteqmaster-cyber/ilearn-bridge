@@ -8,3 +8,7 @@ Local-first read-only bridge & web reader connecting **Zwanane** (`Notak`, `Ulwa
 - `index.php` & `assets/marked.min.js` — Clean web reading studio with Markdown rendering.
 - `wakina_sync.php` & `udp_beacon.py` — LAN auto-discovery beacon and Wakina sync endpoint.
 - `download_apk.php` — Local LAN APK distribution endpoint.
+
+---
+
+*Built by **Mphathisi Ndlovu** (`Teqmaster` / `Mphatic`) under **M.P.A.S** · [mphathisi.com](https://mphathisi.com) · [iDevMight29K](https://idevmight29k.vercel.app) · [@theteqmaster-cyber](https://github.com/theteqmaster-cyber)*
