@@ -50,6 +50,9 @@ function getMobileDb(): PDO {
     $dbPath = $dir . '/ilearn_mobile.db';
     $pdo = new PDO('sqlite:' . $dbPath);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->exec('PRAGMA journal_mode = WAL');
+    $pdo->exec('PRAGMA synchronous = NORMAL');
+    $pdo->exec('PRAGMA busy_timeout = 12000');
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS paired_devices (
             device_id TEXT PRIMARY KEY,
@@ -164,8 +167,14 @@ function verifyDeviceToken(PDO $pdo): ?array {
     if ($device) {
         $remoteIp = $_SERVER['REMOTE_ADDR'] ?? '';
         $now = date('Y-m-d H:i:s');
-        $up = $pdo->prepare("UPDATE paired_devices SET last_seen_at = ?, last_ip = ? WHERE device_id = ?");
-        $up->execute([$now, $remoteIp, $device['device_id']]);
+        try {
+            if (($device['last_ip'] ?? '') !== $remoteIp || (strtotime($now) - strtotime((string)($device['last_seen_at'] ?? ''))) > 30) {
+                $up = $pdo->prepare("UPDATE paired_devices SET last_seen_at = ?, last_ip = ? WHERE device_id = ?");
+                $up->execute([$now, $remoteIp, $device['device_id']]);
+            }
+        } catch (Throwable $e) {
+            // Non-fatal telemetry write; never fail authenticated iLearn reads on transient SQLite contention
+        }
         return $device;
     }
 
