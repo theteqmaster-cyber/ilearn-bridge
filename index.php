@@ -31,6 +31,8 @@ header('Pragma: no-cache');
             --gnresearch-bg: rgba(56, 189, 248, 0.14);
             --wakina-color: #22d3ee;
             --wakina-bg: rgba(34, 211, 238, 0.14);
+            --mboard-color: #fb923c;
+            --mboard-bg: rgba(251, 146, 60, 0.15);
             --text-main: #f9fafb;
             --text-muted: #9ca3af;
             --text-dim: #64748b;
@@ -328,6 +330,12 @@ header('Pragma: no-cache');
             border-color: rgba(34, 211, 238, 0.52);
         }
 
+        .origin-tab.active[data-origin="mboard"] {
+            background: var(--mboard-bg);
+            color: var(--mboard-color);
+            border-color: rgba(251, 146, 60, 0.55);
+        }
+
         .origin-count {
             background: rgba(0, 0, 0, 0.35);
             padding: 2px 7px;
@@ -600,6 +608,26 @@ header('Pragma: no-cache');
         }
         .doc-card.source-wakina_write .btn-read:hover {
             background: var(--wakina-color);
+            color: #090d16;
+        }
+
+        .origin-badge.mboard {
+            background: var(--mboard-bg);
+            color: var(--mboard-color);
+            border: 1px solid rgba(251, 146, 60, 0.42);
+        }
+        .doc-card.source-mboard:hover {
+            border-color: rgba(251, 146, 60, 0.52);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.55), 0 0 16px rgba(251, 146, 60, 0.18);
+        }
+        .doc-card.source-mboard .doc-course { color: var(--mboard-color); }
+        .doc-card.source-mboard .btn-read {
+            background: rgba(251, 146, 60, 0.16);
+            color: var(--mboard-color);
+            border-color: rgba(251, 146, 60, 0.4);
+        }
+        .doc-card.source-mboard .btn-read:hover {
+            background: var(--mboard-color);
             color: #090d16;
         }
 
@@ -985,11 +1013,29 @@ header('Pragma: no-cache');
         }
         .note-reader-wrap blockquote {
             border-left: 4px solid var(--accent);
-            padding-left: 16px;
-            margin-left: 0;
-            color: var(--text-muted);
-            font-style: italic;
-            margin-bottom: 16px;
+            background: rgba(245, 158, 11, 0.08);
+            border-top: 1px solid rgba(245, 158, 11, 0.16);
+            border-right: 1px solid rgba(245, 158, 11, 0.16);
+            border-bottom: 1px solid rgba(245, 158, 11, 0.16);
+            border-radius: 0 10px 10px 0;
+            padding: 12px 16px;
+            margin: 14px 0 18px;
+            color: #e2e8f0;
+            font-style: normal;
+            line-height: 1.65;
+        }
+        .note-reader-wrap blockquote p:last-child { margin-bottom: 0; }
+        .note-reader-wrap blockquote strong { color: #fbbf24; }
+        .note-reader-wrap a {
+            color: #38bdf8;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+        .note-reader-wrap a:hover { color: #7dd3fc; }
+        .note-reader-wrap hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 22px 0;
         }
         .note-reader-wrap table {
             width: 100%;
@@ -1089,12 +1135,16 @@ header('Pragma: no-cache');
             </div>
         </div>
 
-        <!-- ORIGIN BRIDGE TABS (ALL vs NOTAK vs ZWANANE vs OKUM vs WAKINA WRITE vs GNRESEARCH) -->
+        <!-- ORIGIN BRIDGE TABS (ALL vs NOTAK vs ZWANANE vs OKUM vs WAKINA WRITE vs MBOARD vs GNRESEARCH) -->
         <div class="bridge-source-row">
             <div class="origin-tabs" id="originTabs">
                 <button class="origin-tab active" data-origin="ALL">
-                    <span>🌐 Unified Library (All 5 Sources)</span>
+                    <span>🌐 Unified Library (All 6 Sources)</span>
                     <span class="origin-count" id="tabCountAll">--</span>
+                </button>
+                <button class="origin-tab" data-origin="mboard">
+                    <span>✎ mBoard Notes</span>
+                    <span class="origin-count" id="tabCountMboard">--</span>
                 </button>
                 <button class="origin-tab" data-origin="wakina_write">
                     <span>✍ Wakina Write</span>
@@ -1203,7 +1253,7 @@ header('Pragma: no-cache');
         let searchQuery = '';
         let searchTimer = null;
         let lastPulseSignature = '';
-        let lastPulseMtimes = { notak: 0, zwanane: 0, okum: 0, gnresearch: 0 };
+        let lastPulseMtimes = { notak: 0, zwanane: 0, okum: 0, gnresearch: 0, mboard: 0 };
         let activeModalItem = null;
 
         function formatBytes(bytes) {
@@ -1269,6 +1319,9 @@ header('Pragma: no-cache');
                     }
                     if (document.getElementById('tabCountWakina') && data.wakina_write_docs !== undefined) {
                         document.getElementById('tabCountWakina').textContent = data.wakina_write_docs.toLocaleString();
+                    }
+                    if (document.getElementById('tabCountMboard') && data.mboard_docs !== undefined) {
+                        document.getElementById('tabCountMboard').textContent = data.mboard_docs.toLocaleString();
                     }
                 }
             } catch (e) {
@@ -1385,9 +1438,10 @@ header('Pragma: no-cache');
                     const isOkum = (doc.source === 'okum');
                     const isGnresearch = (doc.source === 'gnresearch');
                     const isWakina = (doc.source === 'wakina_write');
-                    const originBadgeClass = isWakina ? 'wakina_write' : (isGnresearch ? 'gnresearch' : (isOkum ? 'okum' : (isZwanane ? 'zwanane' : 'notak')));
-                    const originIcon = isWakina ? '✍' : (isGnresearch ? '🟦' : (isOkum ? '🟪' : (isZwanane ? '🟩' : '🟧')));
-                    const originLabel = escapeHtml(doc.source_label || (isWakina ? 'Wakina Write' : (isGnresearch ? 'gnresearch Live' : (isOkum ? 'Okum Notes' : (isZwanane ? 'Zwanane' : 'NoTak Vault')))));
+                    const isMboard = (doc.source === 'mboard');
+                    const originBadgeClass = isMboard ? 'mboard' : (isWakina ? 'wakina_write' : (isGnresearch ? 'gnresearch' : (isOkum ? 'okum' : (isZwanane ? 'zwanane' : 'notak'))));
+                    const originIcon = isMboard ? '✎' : (isWakina ? '✍' : (isGnresearch ? '🟦' : (isOkum ? '🟪' : (isZwanane ? '🟩' : '🟧'))));
+                    const originLabel = escapeHtml(doc.source_label || (isMboard ? 'mBoard Notes' : (isWakina ? 'Wakina Write' : (isGnresearch ? 'gnresearch Live' : (isOkum ? 'Okum Notes' : (isZwanane ? 'Zwanane' : 'NoTak Vault'))))));
 
                     const safeId = escapeHtml(doc.id);
                     const safeTitle = escapeHtml(doc.title);
@@ -1559,13 +1613,14 @@ header('Pragma: no-cache');
                     const ext = (data.extension || 'md').toLowerCase();
                     let rendered = '';
                     if (['md', 'markdown', 'txt'].includes(ext) && typeof marked !== 'undefined' && marked.parse) {
-                        rendered = marked.parse(data.content);
+                        rendered = marked.parse(data.content, { gfm: true, breaks: true });
                     } else if (ext === 'html') {
                         rendered = data.content;
                     } else {
                         rendered = `<pre><code>${escapeHtml(data.content)}</code></pre>`;
                     }
                     body.innerHTML = `<div class="note-reader-wrap">${rendered}</div>`;
+                    body.querySelectorAll('.note-reader-wrap a').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
                 } else {
                     body.innerHTML = `<div class="note-reader-wrap"><p style="color:#ef4444">${escapeHtml(data.error || 'Failed to read note.')}</p></div>`;
                 }
@@ -1594,9 +1649,11 @@ header('Pragma: no-cache');
                         zwanane: Number(data.zwanane_mtime || 0),
                         okum: Number(data.okum_mtime || 0),
                         gnresearch: Number(data.gnresearch_mtime || 0),
+                        mboard: Number(data.mboard_reads_mtime || 0),
                     };
                     if (lastPulseSignature && data.signature !== lastPulseSignature) {
                         const changedSources = [];
+                        if (nextMtimes.mboard !== lastPulseMtimes.mboard) changedSources.push('mBoard');
                         if (nextMtimes.gnresearch !== lastPulseMtimes.gnresearch) changedSources.push('gnresearch');
                         if (nextMtimes.notak !== lastPulseMtimes.notak) changedSources.push('NoTak');
                         if (nextMtimes.zwanane !== lastPulseMtimes.zwanane) changedSources.push('Zwanane');

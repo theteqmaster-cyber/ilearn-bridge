@@ -46,6 +46,7 @@ if ($action === 'stats') {
     $okumCount       = 0;
     $gnresearchCount = 0;
     $wakinaWriteCount = 0;
+    $mboardCount     = 0;
     $gnProjectsCount = 0;
     $pdfsCount       = 0;
     $notesCount      = 0;
@@ -57,6 +58,7 @@ if ($action === 'stats') {
         if (itemMatchesOrigin($item, 'zwanane')) $zwananeCount++;
         if (itemMatchesOrigin($item, 'okum')) $okumCount++;
         if (itemMatchesOrigin($item, 'wakina_write')) $wakinaWriteCount++;
+        if (itemMatchesOrigin($item, 'mboard')) $mboardCount++;
         if (itemMatchesOrigin($item, 'gnresearch')) {
             $gnresearchCount++;
             if (!empty($item['gn_is_project'])) $gnProjectsCount++;
@@ -80,6 +82,7 @@ if ($action === 'stats') {
         'okum_docs'           => $okumCount,
         'gnresearch_docs'     => $gnresearchCount,
         'wakina_write_docs'   => $wakinaWriteCount,
+        'mboard_docs'         => $mboardCount,
         'gnresearch_projects' => $gnProjectsCount,
         'pdfs_count'          => $pdfsCount,
         'notes_count'         => $notesCount,
@@ -88,6 +91,7 @@ if ($action === 'stats') {
         'signature'           => $pulse['signature'],
         'latest_mtime'        => $pulse['latest_mtime'],
         'gnresearch_mtime'    => $pulse['gnresearch_mtime'] ?? 0,
+        'mboard_reads_mtime'  => $pulse['mboard_reads_mtime'] ?? 0,
     ]);
     exit;
 }
@@ -113,7 +117,8 @@ if ($action === 'courses') {
                 'zwanane'     => 0,
                 'okum'         => 0,
                 'gnresearch'   => 0,
-                'wakina_write' => 0
+                'wakina_write' => 0,
+                'mboard'       => 0
             ];
         }
         $courseMap[$key]['count']++;
@@ -122,6 +127,7 @@ if ($action === 'courses') {
         if (itemMatchesOrigin($item, 'okum')) $courseMap[$key]['okum']++;
         if (itemMatchesOrigin($item, 'gnresearch')) $courseMap[$key]['gnresearch']++;
         if (itemMatchesOrigin($item, 'wakina_write')) $courseMap[$key]['wakina_write']++;
+        if (itemMatchesOrigin($item, 'mboard')) $courseMap[$key]['mboard']++;
     }
 
     $courses = array_values($courseMap);
