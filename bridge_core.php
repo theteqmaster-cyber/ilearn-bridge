@@ -18,6 +18,7 @@ if (!defined('OKUM_DB'))           define('OKUM_DB', '/home/mphatic/.local/share
 if (!defined('OKUM_NOTES_DIR'))    define('OKUM_NOTES_DIR', '/home/mphatic/Documents/OkumNotes');
 if (!defined('GNRESEARCH_DIR'))    define('GNRESEARCH_DIR', '/home/mphatic/Desktop/gnresearch');
 if (!defined('WAKINA_WRITE_DIR'))  define('WAKINA_WRITE_DIR', __DIR__ . '/data/wakina_write');
+if (!defined('MBOARD_READS_DIR'))  define('MBOARD_READS_DIR', '/var/www/html/mboard/data/published_reads');
 if (!defined('ILEARN_HASH_CACHE')) define('ILEARN_HASH_CACHE', __DIR__ . '/data/hash_cache.json');
 
 /**
@@ -268,6 +269,10 @@ function computeBridgePulse(): array {
     $wkLatest  = is_file($wkIdxPath) ? (int)@filemtime($wkIdxPath) : 0;
     $wkSize    = is_file($wkIdxPath) ? (int)@filesize($wkIdxPath) : 0;
 
+    $mbIdxPath = MBOARD_READS_DIR . '/index.json';
+    $mbLatest  = is_file($mbIdxPath) ? (int)@filemtime($mbIdxPath) : 0;
+    $mbSize    = is_file($mbIdxPath) ? (int)@filesize($mbIdxPath) : 0;
+
     $zLatest = max($zDbMtime, $zWalMtime, $zLibMtime, $zNotesMtime);
     $vLatest = max($vDbMtime, $vSubMax);
     $oLatest = $oDbMtime;
@@ -278,7 +283,8 @@ function computeBridgePulse(): array {
         $oLatest, $oDbSize,
         $gLatest, $gnPulse['fingerprint'],
         $wkLatest, $wkSize,
-        'unified_v5_wakina'
+        $mbLatest, $mbSize,
+        'unified_v6_mboard'
     ]));
     return [
         'signature'           => $sig,
@@ -287,8 +293,9 @@ function computeBridgePulse(): array {
         'okum_mtime'          => $oLatest,
         'gnresearch_mtime'    => $gLatest,
         'wakina_write_mtime'  => $wkLatest,
+        'mboard_reads_mtime'  => $mbLatest,
         'gnresearch_projects' => (int)$gnPulse['projects'],
-        'latest_mtime'        => max($zLatest, $vLatest, $oLatest, $gLatest, $wkLatest),
+        'latest_mtime'        => max($zLatest, $vLatest, $oLatest, $gLatest, $wkLatest, $mbLatest),
         'server_time'         => time()
     ];
 }
@@ -536,8 +543,9 @@ function resolveCanonicalCourse(string $rawCourse, string $title = '', string $f
         'zwanane tasks'                             => 'Zwanane Tasks',
         'okum notes'                                => 'Okum Notes',
         'wakina write'                              => 'Wakina Write',
+        'mboard notes'                              => 'mBoard Notes',
     ];
-    if (($lowerRaw === 'okum notes' || $lowerRaw === 'wakina write') && preg_match('/\b(SCS|SCI|SIA)\s*[-_]?\s*(\d{4})\b/i', $title . ' ' . $fileName, $m)) {
+    if (($lowerRaw === 'okum notes' || $lowerRaw === 'wakina write' || $lowerRaw === 'mboard notes') && preg_match('/\b(SCS|SCI|SIA)\s*[-_]?\s*(\d{4})\b/i', $title . ' ' . $fileName, $m)) {
         $codeU = strtoupper($m[1]);
         $dig = $m[2];
         if (($codeU === 'SCI' || $codeU === 'SIA') && $dig === '2101') {
@@ -1126,6 +1134,57 @@ function loadWakinaWriteItems(): array {
 }
 
 /**
+ * Gather all human-approved mBoard readable board transcripts published by assRead
+ * into `/var/www/html/mboard/data/published_reads/`.
+ */
+if (!function_exists('loadMBoardItems')) {
+function loadMBoardItems(): array {
+    $items = [];
+    $idxPath = MBOARD_READS_DIR . '/index.json';
+    if (!is_file($idxPath) || !is_readable($idxPath)) return $items;
+    $dec = @json_decode((string)@file_get_contents($idxPath), true);
+    if (!is_array($dec) || empty($dec['notes']) || !is_array($dec['notes'])) return $items;
+
+    foreach ($dec['notes'] as $bid => $meta) {
+        if (!is_array($meta)) continue;
+        $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($meta['id'] ?? $bid));
+        if ($safeId === '') continue;
+        $title = trim((string)($meta['title'] ?? 'Untitled mBoard')) ?: 'Untitled mBoard';
+        $courseTag = trim((string)($meta['course_tag'] ?? ''));
+        $rawCourse = $courseTag !== '' ? $courseTag : 'mBoard Notes';
+        $ts = !empty($meta['updated_at']) ? (int)strtotime((string)$meta['updated_at']) : time();
+        if ($ts <= 0) $ts = time();
+        $snippet = (string)($meta['snippet'] ?? '');
+        $size = (int)($meta['size'] ?? strlen($snippet));
+
+        $items[] = [
+            'id'           => 'mboard:' . $safeId,
+            'raw_id'       => $safeId,
+            'source'       => 'mboard',
+            'source_label' => 'mBoard Notes',
+            'title'        => $title,
+            'file_name'    => $title . '.md',
+            'extension'    => 'md',
+            'category'     => 'Notes',
+            'raw_category' => 'mBoard Notes • ' . ($courseTag ?: 'Whiteboard'),
+            'raw_course'   => $rawCourse,
+            'course'       => $rawCourse,
+            'topic'        => $courseTag ?: 'Whiteboard Transcript',
+            'lecturer'     => '',
+            'size'         => $size,
+            'file_hash'    => '',
+            'dedup_key'    => 'mboard:' . $safeId,
+            'updated_at'   => $ts,
+            'snippet'      => $snippet,
+            'pinned'       => false,
+            'exists'       => true,
+        ];
+    }
+    return $items;
+}
+}
+
+/**
  * Render a neat, structured, live Markdown dossier for a gnresearch project directory.
  */
 if (!function_exists('renderGnresearchProjectMarkdown')) {
@@ -1508,7 +1567,7 @@ function scoreUnifiedCanonicalItem(array $item): int {
  */
 if (!function_exists('loadUnifiedLibrary')) {
 function loadUnifiedLibrary(): array {
-    $rawAll = array_merge(loadZwananeItems(), loadNotakItems(), loadOkumItems(), loadGnresearchItems(), loadWakinaWriteItems());
+    $rawAll = array_merge(loadZwananeItems(), loadNotakItems(), loadOkumItems(), loadGnresearchItems(), loadWakinaWriteItems(), loadMBoardItems());
     $groups = [];
 
     foreach ($rawAll as $item) {
@@ -1566,6 +1625,7 @@ function loadUnifiedLibrary(): array {
                 'okum'         => 'Okum',
                 'gnresearch'   => 'gnresearch',
                 'wakina_write' => 'Wakina Write',
+                'mboard'       => 'mBoard Notes',
             ];
             $labels = array_map(fn($s) => $prettySrc[$s] ?? ucfirst($s), $sourceList);
             $winner['source_label'] = implode(' + ', $labels);
@@ -1797,6 +1857,38 @@ function resolveUnifiedItem(string $id, string $fallbackSource = ''): ?array {
             'extension' => 'md',
             'course'    => $cInfo['course'],
             'source'    => 'Wakina Write',
+            'content'   => "# " . $title . "\n\n" . $headerMd . $body,
+        ];
+    }
+
+    if ($prefix === 'mboard') {
+        $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '', $rawId);
+        if ($safeId === '') return null;
+        $mdPath = MBOARD_READS_DIR . '/' . $safeId . '.md';
+        $idxPath = MBOARD_READS_DIR . '/index.json';
+        $meta = null;
+        if (is_file($idxPath)) {
+            $dec = @json_decode((string)@file_get_contents($idxPath), true);
+            if (is_array($dec) && isset($dec['notes'][$safeId])) {
+                $meta = $dec['notes'][$safeId];
+            }
+        }
+        if (!is_file($mdPath) && !$meta) return null;
+        $body = is_file($mdPath) ? (string)@file_get_contents($mdPath) : '';
+        $title = trim((string)($meta['title'] ?? $safeId)) ?: 'mBoard Transcript';
+        $courseTag = trim((string)($meta['course_tag'] ?? ''));
+        $rawCourse = $courseTag !== '' ? $courseTag : 'mBoard Notes';
+        $cInfo = resolveCanonicalCourse($rawCourse, $title, '');
+        $updated = (string)($meta['updated_at'] ?? '');
+        $boardLink = (string)($meta['board_url'] ?? ('/mboard/#board=' . rawurlencode($safeId)));
+        $headerMd = "**Source:** `mBoard Notes (assRead Verified)` • [Open Visual Board]({$boardLink})" . ($updated ? " • **Approved:** `{$updated}`" : "") . "\n\n---\n\n";
+        return [
+            'type'      => 'virtual_md',
+            'file_name' => $title . '.md',
+            'title'     => $title,
+            'extension' => 'md',
+            'course'    => $cInfo['course'],
+            'source'    => 'mBoard Notes',
             'content'   => "# " . $title . "\n\n" . $headerMd . $body,
         ];
     }
